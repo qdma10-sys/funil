@@ -1,0 +1,12 @@
+services:
+  dma10-funil:
+    build: .
+    container_name: dma10-funil-whatsapp
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "3000:3000"
+    volumes:
+      # Banco local (conversas, configurações) persiste fora do container
+      - ./data:/app/data

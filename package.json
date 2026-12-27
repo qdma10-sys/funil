@@ -1,0 +1,1 @@
+{"description":"Funil de vendas e atendimento automatizado no WhatsApp do DMA10 Fit, com painel admin categorizado. Node.js sem dependências.","engines":{"node":">=18"},"license":"UNLICENSED","main":"server.js","name":"dma10-funil-whatsapp","private":true,"scripts":{"start":"node server.js"},"version":"4.0.0"}
