@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DMA10 Fit — Painel de Atendimento WhatsApp</title>
+<style>
+:root{--bg:#050507;--bg2:#0B0C10;--card:#12141A;--gold:#D4AF37;--gold2:#F5C451;--txt:#F5F5F5;--mut:#9a9aa3;--line:#23252e;--ok:#2ECC71;--err:#E05C5C}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px}
+a{color:var(--gold2)}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:8px 14px;font-size:14px}
+button:hover{border-color:var(--gold)}
+button.gold{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#111;border:none;font-weight:700}
+input,select,textarea{background:var(--bg2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 12px;font-size:14px;width:100%}
+input:focus,select:focus,textarea:focus{outline:1px solid var(--gold)}
+header{display:flex;align-items:center;gap:14px;padding:14px 20px;background:var(--bg2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;flex-wrap:wrap}
+.logo{font-weight:800;letter-spacing:.5px;font-size:18px}.logo span{color:var(--gold2)}
+.badge{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--gold);color:var(--gold2)}
+.badge.sim{border-color:var(--err);color:#ff9c9c}
+nav{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+nav button.active{background:var(--gold);color:#111;font-weight:700;border-color:var(--gold)}
+main{padding:18px;max-width:1400px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.stat b{font-size:28px;color:var(--gold2);display:block}
+.stat span{color:var(--mut);font-size:13px}
+.layout{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{font-size:12px;padding:5px 10px;border-radius:99px}
+.chip.active{background:var(--gold);color:#111;font-weight:700;border-color:var(--gold)}
+.conv{padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;background:var(--bg2)}
+.conv:hover,.conv.sel{border-color:var(--gold)}
+.conv .top{display:flex;justify-content:space-between;gap:8px}
+.conv .name{font-weight:700}
+.conv .prev{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.cat{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid;white-space:nowrap}
+.unread{background:var(--gold2);color:#111;border-radius:99px;font-size:11px;font-weight:800;padding:1px 7px}
+.msgs{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;padding:6px 2px}
+.msg{max-width:78%;padding:10px 13px;border-radius:14px;white-space:pre-wrap;word-break:break-word;line-height:1.45}
+.msg.in{align-self:flex-start;background:#1c1e26;border:1px solid var(--line)}
+.msg.out{align-self:flex-end;background:#2a2410;border:1px solid #4a3f16}
+.msg .meta{font-size:11px;color:var(--mut);margin-top:5px}
+.msg .btns{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.msg .btns span{font-size:12px;border:1px solid var(--gold);color:var(--gold2);padding:3px 9px;border-radius:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label{font-size:13px;color:var(--mut);display:block;margin:12px 0 5px}
+h2{font-size:18px;margin-bottom:10px}h3{font-size:15px;margin:16px 0 8px;color:var(--gold2)}
+.mut{color:var(--mut);font-size:13px}
+.qr{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--bg2)}
+.qr textarea{min-height:70px}
+#login{max-width:380px;margin:12vh auto;text-align:center}
+.hidden{display:none!important}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--gold);color:#111;font-weight:700;padding:11px 20px;border-radius:12px;z-index:50}
+.simbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+</style>
+</head>
+<body>
+
+<div id="login" class="panel hidden">
+  <div class="logo" style="font-size:26px">DMA10 <span>FIT</span></div>
+  <p class="mut" style="margin:8px 0 18px">Painel de atendimento WhatsApp</p>
+  <input id="loginPass" type="password" placeholder="Senha do painel" autocomplete="current-password">
+  <button class="gold" style="width:100%;margin-top:12px;padding:12px" onclick="doLogin()">Entrar</button>
+  <p id="loginErr" style="color:var(--err);margin-top:10px"></p>
+</div>
+
+<div id="app" class="hidden">
+<header>
+  <div class="logo">DMA10 <span>FIT</span></div>
+  <span id="modeBadge" class="badge">…</span>
+  <span id="waNumber" class="mut"></span>
+  <nav>
+    <button data-view="dash" onclick="show('dash')">Dashboard</button>
+    <button data-view="convs" class="active" onclick="show('convs')">Conversas</button>
+    <button data-view="sim" onclick="show('sim')">Simulador</button>
+    <button data-view="qr" onclick="show('qr')">Respostas rápidas</button>
+    <button data-view="cfg" onclick="show('cfg')">Configurações</button>
+    <button onclick="doLogout()">Sair</button>
+  </nav>
+</header>
+<main>
+  <section id="view-dash" class="hidden">
+    <div class="grid" id="stats"></div>
+    <div class="panel"><h2>Conversas por categoria</h2><div id="catStats"></div></div>
+    <div class="panel" style="margin-top:14px"><h2>Follow-ups</h2><div id="fuStats" class="mut"></div></div>
+  </section>
+
+  <section id="view-convs">
+    <div class="layout">
+      <div class="panel">
+        <h2>Conversas</h2>
+        <input id="search" placeholder="Buscar por nome ou número…" oninput="renderConvs()">
+        <div class="filters" id="filters"></div>
+        <div id="convList"></div>
+      </div>
+      <div class="panel" id="convDetail">
+        <p class="mut">Selecione uma conversa ao lado para ver o histórico, responder e categorizar.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-sim" class="hidden">
+    <div class="panel" style="max-width:760px;margin:0 auto">
+      <h2>🧪 Simulador de conversa</h2>
+      <p class="mut">Teste o funil inteiro como se você fosse o cliente. Nada é enviado para o WhatsApp real — a conversa aparece também na aba Conversas.</p>
+      <div class="row" style="margin-top:12px">
+        <input id="simName" placeholder="Nome do cliente (ex.: Carlos Personal)" style="flex:1;min-width:180px">
+        <input id="simPhone" placeholder="Número (ex.: 5511999990000)" style="flex:1;min-width:180px">
+        <button onclick="simReset()">Nova simulação</button>
+      </div>
+      <div class="msgs" id="simMsgs" style="margin-top:14px"></div>
+      <div class="simbtns" id="simBtns"></div>
+      <div class="row" style="margin-top:12px">
+        <input id="simText" placeholder="Digite como cliente… (ex.: oi, quanto custa?, tá caro, tem pix?)" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')simSend()">
+        <button class="gold" onclick="simSend()">Enviar</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-qr" class="hidden">
+    <div class="panel">
+      <h2>Respostas rápidas</h2>
+      <p class="mut">As 21 mensagens do funil. Edite à vontade e salve — elas aparecem para uso rápido dentro de cada conversa.</p>
+      <div id="qrList" style="margin-top:14px"></div>
+      <button class="gold" onclick="saveQuickReplies()">Salvar respostas rápidas</button>
+    </div>
+  </section>
+
+  <section id="view-cfg" class="hidden">
+    <div class="panel" style="max-width:820px">
+      <h2>Configurações</h2>
+      <label>Número do WhatsApp (exibição)</label><input id="cfgNumber">
+      <label>Nome da empresa</label><input id="cfgCompany">
+      <label>Site</label><input id="cfgSite">
+      <label>Link do checkout</label><input id="cfgCheckout">
+      <label>Webhook de saída (notifica seu sistema em novo lead / mudança de categoria)</label><input id="cfgWebhook" placeholder="https://seusistema.com/webhook/dma10">
+      <div class="row" style="margin-top:16px">
+        <label style="margin:0"><input type="checkbox" id="cfgAutomation" style="width:auto"> Automação (robô) ligada</label>
+        <label style="margin:0"><input type="checkbox" id="cfgFollowups" style="width:auto"> Follow-ups automáticos</label>
+      </div>
+      <h3>Horário de atendimento humano</h3>
+      <div class="row">
+        <input type="time" id="cfgStart" style="width:140px"><span class="mut">às</span>
+        <input type="time" id="cfgEnd" style="width:140px">
+      </div>
+      <p class="mut" style="margin-top:6px">Fora desse horário, quem pedir atendente recebe a mensagem de “fora do horário” e entra na fila.</p>
+      <h3>Mensagens do funil (editáveis)</h3>
+      <p class="mut">Variáveis: {{nome}}, {{empresa}}, {{site}}, {{checkout}}</p>
+      <div id="cfgMessages"></div>
+      <button class="gold" style="margin-top:16px" onclick="saveSettings()">Salvar configurações</button>
+    </div>
+  </section>
+</main>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+let CATS=[], CONVS=[], SETTINGS=null, selPhone=null, filterCat='todas';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2600)}
+async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});if(r.status===401){showLogin();throw new Error('não autenticado')}return r.json()}
+function catLabel(id){const c=CATS.find(x=>x.id===id);return c?c.label:id}
+function catColor(id){const c=CATS.find(x=>x.id===id);return c?c.color:'#999'}
+function fmtDate(iso){if(!iso)return'';const d=new Date(iso);return d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+function showLogin(){$('login').classList.remove('hidden');$('app').classList.add('hidden')}
+async function doLogin(){
+  const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('loginPass').value})});
+  if(r.ok){$('login').classList.add('hidden');$('app').classList.remove('hidden');init()}
+  else $('loginErr').textContent='Senha incorreta.';
+}
+async function doLogout(){await fetch('/api/logout',{method:'POST'});showLogin()}
+$('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+function show(v){
+  for(const s of ['dash','convs','sim','qr','cfg']) $('view-'+s).classList.toggle('hidden',s!==v);
+  document.querySelectorAll('nav button[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+  if(v==='dash')loadDash(); if(v==='convs')loadConvs(); if(v==='qr')renderQR(); if(v==='cfg')renderCfg();
+}
+async function init(){
+  const st=await api('/api/status');
+  CATS=st.categories;
+  const b=$('modeBadge');
+  b.textContent=st.simulation?'MODO SIMULAÇÃO (sem WhatsApp real)':'WhatsApp conectado';
+  b.classList.toggle('sim',st.simulation);
+  $('waNumber').textContent=st.whatsappNumber?('📱 '+st.whatsappNumber):'';
+  SETTINGS=await api('/api/settings');
+  renderFilters(); loadConvs();
+  setInterval(()=>{if(!$('view-convs').classList.contains('hidden'))loadConvs(true)},15000);
+}
+function renderFilters(){
+  const counts={};CONVS.forEach(c=>counts[c.category]=(counts[c.category]||0)+1);
+  let h=`<button class="chip ${filterCat==='todas'?'active':''}" onclick="filterCat='todas';renderFilters();renderConvs()">Todas (${CONVS.length})</button>`;
+  for(const c of CATS) h+=`<button class="chip ${filterCat===c.id?'active':''}" onclick="filterCat='${c.id}';renderFilters();renderConvs()">${c.label} (${counts[c.id]||0})</button>`;
+  $('filters').innerHTML=h;
+}
+async function loadConvs(keep){
+  CONVS=await api('/api/conversations');
+  renderFilters(); renderConvs();
+  if(selPhone&&CONVS.some(c=>c.phone===selPhone)) renderDetail(false);
+}
+function renderConvs(){
+  const q=($('search').value||'').toLowerCase();
+  const list=CONVS.filter(c=>(filterCat==='todas'||c.category===filterCat)&&(!q||(c.name||'').toLowerCase().includes(q)||c.phone.includes(q)));
+  $('convList').innerHTML=list.length?list.map(c=>`
+    <div class="conv ${c.phone===selPhone?'sel':''}" onclick="openConv('${c.phone}')">
+      <div class="top"><span class="name">${esc(c.name||'Sem nome')}</span>
+      <span>${c.unread?`<span class="unread">${c.unread}</span>`:''}
+      <span class="cat" style="color:${catColor(c.category)};border-color:${catColor(c.category)}">${catLabel(c.category)}</span></span></div>
+      <div class="mut">${esc(c.phone)} · ${fmtDate(c.updatedAt)}${c.botPaused?' · ⏸ robô pausado':''}</div>
+      <div class="prev">${esc(c.lastMessage||'')}</div>
+    </div>`).join(''):'<p class="mut">Nenhuma conversa aqui ainda. Use o Simulador para testar o funil.</p>';
+}
+async function openConv(phone){selPhone=phone;await api('/api/conversations/'+phone+'/read',{method:'POST'});loadConvs()}
+async function renderDetail(scroll=true){
+  const c=await api('/api/conversations/'+selPhone);
+  const qrOpts=(SETTINGS.quickReplies||[]).map(q=>`<option value="${q.id}">${esc(q.categoria)} — ${esc(q.titulo)}</option>`).join('');
+  $('convDetail').innerHTML=`
+    <div class="row" style="justify-content:space-between">
+      <div><h2 style="margin:0">${esc(c.name||'Sem nome')}</h2><span class="mut">📱 ${esc(c.phone)} · desde ${fmtDate(c.createdAt)}</span></div>
+      <span class="cat" style="color:${catColor(c.category)};border-color:${catColor(c.category)};font-size:13px">${catLabel(c.category)}</span>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <select id="dCat" style="width:220px">${CATS.map(x=>`<option value="${x.id}" ${x.id===c.category?'selected':''}>${x.label}</option>`).join('')}</select>
+      <button onclick="patchConv({category:$('dCat').value})">Mudar categoria</button>
+      ${c.botPaused?`<button class="gold" onclick="patchConv({botPaused:false,humanActive:false})">▶ Reativar robô</button>`
+                   :`<button onclick="patchConv({botPaused:true})">⏸ Pausar robô</button>
+                     <button onclick="patchConv({botPaused:true,humanActive:true,category:'aguardando_humano'})">🙋 Assumir conversa</button>`}
+    </div>
+    <p class="mut" style="margin-top:10px">Lead: alunos <b>${c.lead.alunos??'—'}</b> · controle atual <b>${esc(c.lead.controleAtual||'—')}</b> · origem <b>${esc(c.lead.origem||'whatsapp')}</b> · etapa <b>${esc(c.stage)}</b>${c.optOut?' · 🚫 opt-out':''}</p>
+    <div class="msgs" id="dMsgs">${c.messages.map(m=>`
+      <div class="msg ${m.dir}">${esc(m.text)}
+        ${m.buttons?`<div class="btns">${m.buttons.map(b=>`<span>${esc(b.title)}</span>`).join('')}</div>`:''}
+        <div class="meta">${m.from==='cliente'?'Cliente':m.from==='robo'?'🤖 Robô':'🙋 Atendente'} · ${fmtDate(m.at)}</div>
+      </div>`).join('')||'<p class="mut">Sem mensagens.</p>'}</div>
+    <div class="row">
+      <select id="dQR" style="flex:1;min-width:220px"><option value="">Resposta rápida…</option>${qrOpts}</select>
+      <button onclick="useQR()">Usar</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <textarea id="dText" rows="2" placeholder="Mensagem manual como atendente…" style="flex:1;min-width:220px"></textarea>
+      <button class="gold" onclick="sendManual()">Enviar</button>
+    </div>
+    <label>Etiquetas (separadas por vírgula)</label>
+    <div class="row"><input id="dTags" value="${esc((c.tags||[]).join(', '))}" style="flex:1"><button onclick="patchConv({tags:$('dTags').value.split(',').map(s=>s.trim()).filter(Boolean)})">Salvar</button></div>
+    <label>Notas internas</label>
+    <textarea id="dNotes" rows="2">${esc(c.notes||'')}</textarea>
+    <button style="margin-top:8px" onclick="patchConv({notes:$('dNotes').value})">Salvar notas</button>`;
+  const m=$('dMsgs'); if(m&&scroll)m.scrollTop=m.scrollHeight;
+}
+async function patchConv(patch){
+  await api('/api/conversations/'+selPhone,{method:'PATCH',body:JSON.stringify(patch)});
+  toast('Salvo ✓'); loadConvs();
+}
+function useQR(){
+  const q=(SETTINGS.quickReplies||[]).find(x=>x.id===$('dQR').value);
+  if(q)$('dText').value=q.texto;
+}
+async function sendManual(){
+  const text=$('dText').value.trim(); if(!text)return;
+  const r=await api('/api/conversations/'+selPhone+'/send',{method:'POST',body:JSON.stringify({text})});
+  toast(r.error||'Mensagem enviada ✓'); loadConvs();
+}
+async function loadDash(){
+  const d=await api('/api/dashboard');
+  $('stats').innerHTML=`
+    <div class="stat"><b>${d.leadsHoje}</b><span>Leads hoje</span></div>
+    <div class="stat"><b>${d.leadsSemana}</b><span>Leads na semana</span></div>
+    <div class="stat"><b>${d.totalConversas}</b><span>Conversas no total</span></div>
+    <div class="stat"><b>${d.aguardandoHumano}</b><span>Aguardando humano 🙋</span></div>
+    <div class="stat"><b>${d.followupsPendentes}</b><span>Follow-ups pendentes</span></div>
+    <div class="stat"><b>${d.followupsTemplate}</b><span>Follow-ups aguardando template*</span></div>`;
+  $('catStats').innerHTML=CATS.map(c=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span><span class="cat" style="color:${c.color};border-color:${c.color}">${c.label}</span></span><b>${d.porCategoria[c.id]||0}</b></div>`).join('');
+  $('fuStats').innerHTML='* Fora da janela de 24h do WhatsApp, o follow-up não é enviado como texto livre: fica marcado como “aguardando template” para você disparar um template aprovado na Meta ou chamar manualmente.'+
+    (d.proximosFollowups.length?'<br><br>Próximos: '+d.proximosFollowups.map(f=>`${esc(f.phone)} (passo ${f.step}, ${fmtDate(f.dueAt)}, ${f.status})`).join(' · '):'');
+}
+function simPhone(){return ($('simPhone').value||'5511999990000').replace(/\D/g,'')}
+function simAdd(dir,text){
+  const d=document.createElement('div');d.className='msg '+dir;d.textContent=text;
+  $('simMsgs').appendChild(d);$('simMsgs').scrollTop=$('simMsgs').scrollHeight;
+}
+async function simSend(buttonId,buttonTitle){
+  const text=buttonTitle||$('simText').value.trim();
+  if(!text&&!buttonId)return;
+  simAdd('in',text); $('simText').value=''; $('simBtns').innerHTML='';
+  const r=await api('/api/simulate',{method:'POST',body:JSON.stringify({phone:simPhone(),name:$('simName').value||'Cliente Teste',text:buttonId?'':text,buttonId:buttonId||null})});
+  let lastBtns=null;
+  for(const rep of r.replies){simAdd('out',rep.text);if(rep.buttons)lastBtns=rep.buttons}
+  if(lastBtns)$('simBtns').innerHTML=lastBtns.map(b=>`<button onclick="simSend('${b.id}','${esc(b.title)}')">${esc(b.title)}</button>`).join('');
+  if(!r.replies.length)simAdd('out','(robô pausado ou aguardando humano — veja na aba Conversas)');
+}
+function simReset(){$('simMsgs').innerHTML='';$('simBtns').innerHTML='';$('simPhone').value='55119'+Math.floor(10000000+Math.random()*89999999);toast('Nova simulação: mande um “oi”')}
+function renderQR(){
+  $('qrList').innerHTML=(SETTINGS.quickReplies||[]).map((q,i)=>`
+    <div class="qr"><b>${esc(q.titulo)}</b> <span class="mut">${esc(q.categoria)}</span>
+    <textarea id="qr-${i}">${esc(q.texto)}</textarea></div>`).join('');
+}
+async function saveQuickReplies(){
+  SETTINGS.quickReplies=SETTINGS.quickReplies.map((q,i)=>({...q,texto:$('qr-'+i).value}));
+  await api('/api/settings',{method:'PUT',body:JSON.stringify({quickReplies:SETTINGS.quickReplies})});
+  toast('Respostas rápidas salvas ✓');
+}
+const MSG_LABELS={boasVindas:'Boas-vindas',menuTexto:'Texto do menu',qualificacaoAlunos:'Qualificação — quantos alunos',qualificacaoControle:'Qualificação — como controla hoje',apresentacao:'Apresentação da plataforma',planos:'Planos e preços',checkout:'Envio do checkout',objecaoCaro:'Objeção — tá caro',objecaoPensar:'Objeção — vou pensar',objecaoPix:'Objeção — tem Pix?',travadoLogin:'Travado no login / sem conta',jaCliente:'Já sou cliente',humano:'Transferência para humano',foraHorario:'Fora do horário',optOut:'Opt-out (parar/sair)',followup1:'Follow-up 1 dia',followup3:'Follow-up 3 dias',followup7:'Follow-up 7 dias',naoEntendi:'Não entendi',agradecimento:'Agradecimento'};
+function renderCfg(){
+  $('cfgNumber').value=SETTINGS.whatsappNumber||'';$('cfgCompany').value=SETTINGS.companyName||'';
+  $('cfgSite').value=SETTINGS.siteUrl||'';$('cfgCheckout').value=SETTINGS.checkoutUrl||'';
+  $('cfgWebhook').value=SETTINGS.outboundWebhookUrl||'';
+  $('cfgAutomation').checked=!!SETTINGS.automationOn;$('cfgFollowups').checked=!!SETTINGS.followupsOn;
+  $('cfgStart').value=(SETTINGS.businessHours||{}).start||'08:00';$('cfgEnd').value=(SETTINGS.businessHours||{}).end||'18:00';
+  $('cfgMessages').innerHTML=Object.keys(MSG_LABELS).map(k=>`<label>${MSG_LABELS[k]}</label><textarea id="msg-${k}" rows="3">${esc((SETTINGS.messages||{})[k]||'')}</textarea>`).join('');
+}
+async function saveSettings(){
+  const messages={};for(const k of Object.keys(MSG_LABELS))messages[k]=$('msg-'+k).value;
+  const body={whatsappNumber:$('cfgNumber').value,companyName:$('cfgCompany').value,siteUrl:$('cfgSite').value,
+    checkoutUrl:$('cfgCheckout').value,outboundWebhookUrl:$('cfgWebhook').value,
+    automationOn:$('cfgAutomation').checked,followupsOn:$('cfgFollowups').checked,
+    businessHours:{...(SETTINGS.businessHours||{}),start:$('cfgStart').value,end:$('cfgEnd').value},messages};
+  SETTINGS=await api('/api/settings',{method:'PUT',body:JSON.stringify(body)});
+  toast('Configurações salvas ✓'); init();
+}
+(async()=>{try{const st=await fetch('/api/status');if(st.ok){$('app').classList.remove('hidden');init()}else showLogin()}catch(e){showLogin()}})();
+</script>
+</body>
+</html>
