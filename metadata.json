@@ -1,0 +1,6 @@
+{
+  "name": "funil",
+  "description": "Minimal server setup for the imported funil repository (currently containing only README.md).",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
